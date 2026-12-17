@@ -2,12 +2,25 @@
 
 Battery health monitoring and power optimization for EV dashboards (BMS, SoC/SoH estimation), in collaboration with ARCI Hyderabad.
 
-This repository documents the work done under Prof. Amit Acharyya (Dept. of Electrical Engineering, IIT Hyderabad), including an M.Tech thesis on *FPGA based Design and Implementation of Battery Management System*.
+## What this project is
 
-The work has two parts:
+An electric vehicle has a limited amount of battery energy. This project tackles that in two connected parts:
 
-1. **FPGA-based Battery Management System (BMS)**: real-time, model-based state estimation running on a ZedBoard Zynq-7000 ARM/FPGA SoC.
-2. **Power optimization for the In-Vehicle Infotainment (IVI) system**: SoC-dependent guidelines and use cases for Display, Sound, Bluetooth and Media modules.
+1. **Know the battery state accurately (BMS).** A Battery Management System measures a cell's voltage and current and estimates its State-of-Charge (SoC), State-of-Health (SoH), State-of-Power (SoP) and State-of-Function (SoF) in real time. It runs on an FPGA board (ZedBoard Zynq-7000).
+2. **Use less energy when the battery is low (IVI power optimization).** The car's infotainment system (display, sound, Bluetooth, media) is a load on the battery. Rules switch off or limit its features as SoC drops, which saves energy and adds driving range.
+
+The SoC from part 1 is what triggers the rules in part 2.
+
+Work done under Prof. Amit Acharyya, Dept. of Electrical Engineering, IIT Hyderabad. It is based on an M.Tech thesis, *FPGA based Design and Implementation of Battery Management System* (June 2023).
+
+**Scope.** The BMS part monitors a single cell. The IVI energy measurements were made on a separate hardware setup: an IVI head unit, a speaker dummy box and a programmable power supply. Source code is not yet in this repository.
+
+| | Part 1: BMS | Part 2: IVI power optimization |
+|---|---|---|
+| Goal | Accurate real-time battery state estimation | Save energy at low SoC |
+| Method | Dual Square-Root Unscented Kalman Filter (Dual SRUKF) | Per-module rules triggered by SoC band |
+| Platform | INA219 sensor, Arduino Uno, ZedBoard | IVI head unit, programmable power supply |
+| Result | MATLAB, C and FPGA results match the true SoC | Up to about 31% energy saved per module at high starting levels |
 
 ## 1. FPGA-based BMS
 
@@ -28,7 +41,7 @@ State-of-Charge (SoC) is estimated with a **Dual Square-Root Unscented Kalman Fi
 | Sensing | INA219 current/voltage monitor | Measures cell voltage and current (0-26 V, calibration registers, I2C) |
 | Acquisition | Arduino Uno | Reads the INA219 over I2C and formats a 16-byte data string |
 | Link | UART, 115200 baud | Arduino to ZedBoard via PMOD JA, using the AXI UART Lite IP |
-| Estimation | ZedBoard Zynq-7000 | Runs the Dual SRUKF on the ARM PS with hardware/software co-design on the PL |
+| Estimation | ZedBoard Zynq-7000 | Dual SRUKF with hardware/software co-design. Only `QRD12D` and the 6D triangularization run in the FPGA fabric (PL). The rest runs on the ARM processing system (PS) |
 
 **Data string format.** 16 bytes, carrying voltage and current, e.g. `V3.4044 0.46IF`. This means 3.4044 V and 0.46 A. The ZedBoard sends `1` to request a sample, the Arduino replies with the string, and the ZedBoard parses it into voltage and current.
 
@@ -68,16 +81,29 @@ Battery cell with a motor load, INA219 sensor, Arduino Uno, and a ZedBoard (dual
 
 ## 2. IVI power optimization
 
-In an EV, small power savings from non-drive loads can add extra range in battery-saving mode. This part defines power optimization scenarios for the IVI system at different battery SoC levels. See [docs/ivi-power-optimization.md](docs/ivi-power-optimization.md) for the full guidelines.
+The In-Vehicle Infotainment (IVI) system is the car's head unit: touchscreen, audio, radio, Bluetooth and media. Its power draw reduces EV range, so the thesis defines rules that restrict it as SoC falls. The driver is prompted first with a power-saver popup and can decline. Full details are in [docs/ivi-power-optimization.md](docs/ivi-power-optimization.md).
 
-| Module | Example guidelines |
-|--------|--------------------|
-| Display | Turn the display off during audio/radio; auto-brightness at low SoC |
-| Sound | Fix volume at an optimum level (30%); disable noise cancellation and premium sound; stop audio at very low SoC |
-| Bluetooth | Stop BT audio; transfer active calls to the phone; block new pairing requests |
-| Media | Pause media after 15 min of inactivity; disable the song list |
+| Module | What the rules do |
+|--------|-------------------|
+| Display | Turn off after inactivity: 10 min at 20-50% SoC, 5 min at 10-20% (plus auto-illumination and blue-light filter), 30 s below 10% |
+| Sound | Fix volume at an optimum level (30%), disable noise cancellation and premium sound |
+| Bluetooth | Stop BT audio, move active calls to the phone, block new pairing |
+| Media | 10-20% SoC: disable progress animation and menus. Below 10%: pause and disable media |
 
-Energy savings were computed for each module over 1 hour of use, starting from different initial brightness or volume levels (`E_saving = E_initial - E_final`). Use cases are triggered at SoC thresholds such as below 20% for Sound and below 10% for Media.
+**Measured energy saving** (energy before vs after the rule, from different starting levels):
+
+| Module | Starting level | Energy saved |
+|--------|---------------:|-------------:|
+| Display off | 100% brightness | 26.1% |
+| Display off | 20% brightness | 7.4% |
+| Sound to 30% | 70% volume | 31.1% |
+| Sound to 30% | 40% volume | 0.5% |
+| Bluetooth audio stopped | 60% volume | 25.3% |
+| Bluetooth audio stopped | 10% volume | 1.8% |
+| Media paused | 70% volume | 23.4% |
+| Media paused | 30% volume | 0.1% |
+
+The higher the starting brightness or volume, the more a rule saves.
 
 ## Conclusion and future scope
 - The Dual SRUKF SoC estimator was demonstrated on the ZedBoard, with synchronization between the BMS units.
