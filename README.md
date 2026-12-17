@@ -2,7 +2,7 @@
 
 Battery health monitoring and power optimization for EV dashboards (BMS, SoC/SoH estimation), in collaboration with ARCI Hyderabad.
 
-This repository documents the work done under Prof. Amit Acharyya (Dept. of Electrical Engineering, IIT Hyderabad), including the M.Tech thesis of Aman Nigam (EE21MTECH11011), *FPGA based Design and Implementation of Battery Management System*.
+This repository documents the work done under Prof. Amit Acharyya (Dept. of Electrical Engineering, IIT Hyderabad), including an M.Tech thesis on *FPGA based Design and Implementation of Battery Management System*.
 
 The work has two parts:
 
@@ -34,7 +34,7 @@ State-of-Charge (SoC) is estimated with a **Dual Square-Root Unscented Kalman Fi
 
 ![UART data flow](docs/images/uart-data-flow.png)
 
-The Xilinx SDK terminal (left) shows the ZedBoard receiving a sample and computing SoC, SoH, SoP and SoF. The Arduino serial monitor (right) shows the transmitted strings.
+The Xilinx SDK terminal shows the ZedBoard receiving a sample and computing SoC, SoH, SoP and SoF.
 
 ### Results
 
